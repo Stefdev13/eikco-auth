@@ -1,0 +1,21 @@
+{
+  "name": "auth-server",
+  "type": "module",
+  "scripts": {
+    "dev": "NODE_ENV=development bun run --hot src/index.ts",
+    "db:create": "bun run scripts/create-auth-database.ts",
+    "db:generate": "prisma generate && bunx auth@latest generate --config src/auth.ts --output prisma/schema.prisma --yes && prisma generate",
+    "db:migrate": "prisma migrate dev"
+  },
+  "dependencies": {
+    "@better-auth/expo": "^1.7.27",
+    "@prisma/client": "6",
+    "better-auth": "^1.7.27",
+    "hono": "^4.13.16",
+    "jose": "^6.2.18"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "prisma": "6"
+  }
+}
