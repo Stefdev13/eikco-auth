@@ -9,9 +9,7 @@ import { env } from "./env";
 
 const appleClientIds = [
   ...new Set(
-    [env.appleServiceId, env.appleBundleId].filter(
-      (id) => id !== undefined,
-    ),
+    [env.appleServiceId, env.appleBundleId].filter((id) => id !== undefined),
   ),
 ] as string[];
 
@@ -29,7 +27,12 @@ if (
 }
 
 async function appleClientSecret(): Promise<string | undefined> {
-  if (!appleKeyConfigured || !env.appleTeamId || !env.appleKeyId || !env.applePrivateKey) {
+  if (
+    !appleKeyConfigured ||
+    !env.appleTeamId ||
+    !env.appleKeyId ||
+    !env.applePrivateKey
+  ) {
     return undefined;
   }
 
@@ -96,6 +99,13 @@ export const auth = betterAuth({
     "https://appleid.apple.com",
     ...devOrigins,
   ],
+  // ! IF YOU UPDATE THIS CONFIG, ALSO UPDATE THE FORM VALIDATION RULES IN THE APP SIGNUP SCREEN
+  // Sign-up stops at the first failure: Zod's email check, then password
+  // length. An email that already exists returns
+  // USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL because verification is off and
+  // auto sign-in stays on. Keep companion-app/lib/signup-validation.ts in
+  // step with minPasswordLength, maxPasswordLength, and that email check.
+  // The form also requires a non-blank name and a matching confirmation.
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false,
