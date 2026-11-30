@@ -105,6 +105,7 @@ export const auth = betterAuth({
   // USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL because verification is off and
   // auto sign-in stays on. Keep companion-app/lib/signup-validation.ts in
   // step with minPasswordLength, maxPasswordLength, and that email check.
+  // Log in uses the same email check and password length.
   // The form also requires a non-blank name and a matching confirmation.
   emailAndPassword: {
     enabled: true,
