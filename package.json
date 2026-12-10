@@ -8,6 +8,7 @@
     "db:migrate": "prisma migrate dev"
   },
   "dependencies": {
+    "@aws-sdk/client-sesv2": "^3.1189.0",
     "@better-auth/expo": "^1.7.27",
     "@prisma/client": "6",
     "better-auth": "^1.7.27",

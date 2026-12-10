@@ -50,6 +50,10 @@ export const env = {
     ? applePrivateKey.replace(/\\n/g, "\n")
     : undefined,
   appleBundleId: appleBundleId ? appleBundleId : "eikco.companion.app",
+  awsRegion: optional("AWS_REGION"),
+  awsAccessKeyId: optional("AWS_ACCESS_KEY_ID"),
+  awsSecretAccessKey: optional("AWS_SECRET_ACCESS_KEY"),
+  sesFromEmail: optional("SES_FROM_EMAIL"),
   // Closed unless this process is Bun and NODE_ENV is exactly "development".
   // An unset NODE_ENV stays closed, including a deploy that forgot to set it.
   isDevelopment:
@@ -59,4 +63,10 @@ export const env = {
 
 if (!Number.isInteger(env.port) || env.port < 1) {
   throw new Error("PORT must be a positive integer");
+}
+
+if (Boolean(env.awsAccessKeyId) !== Boolean(env.awsSecretAccessKey)) {
+  throw new Error(
+    "AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY must be set together",
+  );
 }

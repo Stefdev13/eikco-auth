@@ -127,6 +127,16 @@ export const auth = betterAuth({
       trustedProviders: ["google", "apple"],
     },
   },
+  user: {
+    additionalFields: {
+      welcomeEmailSentAt: {
+        type: "date",
+        required: false,
+        input: false,
+        returned: false,
+      },
+    },
+  },
   socialProviders: socialProviders(),
   plugins: [
     expo(),
