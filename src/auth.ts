@@ -12,7 +12,7 @@ import {
 } from "./email";
 import { env } from "./env";
 
-const PASSWORD_RESET_OTP_EXPIRES_IN_SECONDS = 300;
+const PASSWORD_RESET_OTP_EXPIRES_IN_SECONDS = 1800;
 
 const appleClientIds = [
   ...new Set(
@@ -172,7 +172,8 @@ export const auth = betterAuth({
       otpLength: 6,
       expiresIn: PASSWORD_RESET_OTP_EXPIRES_IN_SECONDS,
       allowedAttempts: 3,
-      storeOTP: "hashed",
+      storeOTP: "encrypted",
+      resendStrategy: "reuse",
       sendVerificationOTP: async ({ email, otp, type }) => {
         if (type !== "forget-password") {
           return;

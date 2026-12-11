@@ -1,5 +1,9 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import {
+  confirmAccountDeletion,
+  requestAccountDeletionOtp,
+} from "./account-deletion";
 import { auth, enabledProviders } from "./auth";
 import { prisma } from "./db";
 import { isEmailConfigured, sendWelcomeEmail } from "./email";
@@ -81,6 +85,64 @@ app.post("/api/emails/welcome", async (c) => {
     console.error("Failed to send welcome email", error);
     return c.json({ error: "Failed to send welcome email" }, 500);
   }
+});
+
+app.post("/api/account/delete/request-otp", async (c) => {
+  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!session) {
+    return c.json({ code: "UNAUTHORIZED", error: "Unauthorized" }, 401);
+  }
+
+  const result = await requestAccountDeletionOtp({
+    id: session.user.id,
+    email: session.user.email,
+    name: session.user.name,
+  });
+
+  if (!result.ok) {
+    return c.json(
+      { code: result.code, error: result.message },
+      result.status,
+    );
+  }
+
+  return c.json({ success: true });
+});
+
+app.post("/api/account/delete/confirm", async (c) => {
+  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!session) {
+    return c.json({ code: "UNAUTHORIZED", error: "Unauthorized" }, 401);
+  }
+
+  let body: { otp?: unknown };
+  try {
+    body = (await c.req.json()) as { otp?: unknown };
+  } catch {
+    return c.json(
+      { code: "INVALID_REQUEST", error: "Verification code is required." },
+      400,
+    );
+  }
+
+  const otp = typeof body.otp === "string" ? body.otp : "";
+  const result = await confirmAccountDeletion(
+    {
+      id: session.user.id,
+      email: session.user.email,
+      name: session.user.name,
+    },
+    otp,
+  );
+
+  if (!result.ok) {
+    return c.json(
+      { code: result.code, error: result.message },
+      result.status,
+    );
+  }
+
+  return c.json({ success: true });
 });
 
 app.get("/", (c) =>

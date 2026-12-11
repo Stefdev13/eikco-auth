@@ -28,6 +28,9 @@ const baseURL = configuredBaseURL
 const url = new URL(baseURL);
 const configuredPort = optional("PORT");
 const jwtAudience = optional("JWT_AUDIENCE");
+const companionApiUrl = (
+  optional("COMPANION_API_URL") ?? "http://localhost:5007"
+).replace(/\/+$/, "");
 const applePrivateKey = optional("APPLE_PRIVATE_KEY");
 const appleBundleId = optional("APPLE_APP_BUNDLE_IDENTIFIER");
 
@@ -37,6 +40,7 @@ export const env = {
   baseURL,
   port: Number(configuredPort ? configuredPort : url.port || 3000),
   jwtAudience: jwtAudience ? jwtAudience : "companion-api",
+  companionApiUrl,
   googleClientIds: filled([
     optional("GOOGLE_WEB_CLIENT_ID"),
     optional("GOOGLE_IOS_CLIENT_ID"),

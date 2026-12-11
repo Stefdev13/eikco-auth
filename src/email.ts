@@ -92,7 +92,7 @@ export async function sendEmail(input: {
     );
   }
 
-  await getSesClient().send(
+  const response = await getSesClient().send(
     new SendEmailCommand({
       FromEmailAddress: env.sesFromEmail,
       Destination: {
@@ -118,6 +118,12 @@ export async function sendEmail(input: {
       },
     }),
   );
+
+  if (env.isDevelopment) {
+    console.log(
+      `[email] Sent "${input.subject}" via SES (messageId=${response.MessageId ?? "unknown"})`,
+    );
+  }
 }
 
 /** Sends the one-time welcome email after a user creates an account. */
@@ -214,9 +220,9 @@ export async function sendPasswordResetSuccessEmail(input: {
     greeting,
     "",
     "Your Eikco password has been successfully reset.",
-    "For your security, you have been signed out of all active sessions and will need to log in again with your new password.",
+    "You have been signed out of all active sessions and can log back in with your new password.",
     "",
-    "If you did not make this change, please reset your password immediately or contact support.",
+    "If you did not make this change, please contact Eikco support.",
   ].join("\n");
 
   const html = renderEmailLayout({
@@ -224,10 +230,111 @@ export async function sendPasswordResetSuccessEmail(input: {
     bodyHtml: `
       <p style="margin:0 0 14px 0;">${escapeHtml(greeting)}</p>
       <p style="margin:0 0 14px 0;">Your Eikco password has been successfully reset.</p>
-      <p style="margin:0;">For your security, all active sessions have been signed out. You can log back in using your new password.</p>
+      <p style="margin:0;">All active sessions have been signed out. You can log back in using your new password.</p>
     `,
     footerText:
-      "If you didn't make this change, please reset your password immediately or contact support.",
+      "If you didn't make this change, please contact Eikco support.",
+  });
+
+  await sendEmail({
+    to: input.to,
+    subject,
+    text,
+    html,
+  });
+}
+
+/** Sends a 6-digit one-time verification code to confirm permanent account deletion. */
+export async function sendAccountDeletionOtpEmail(input: {
+  to: string;
+  otp: string;
+  expiresInMinutes: number;
+  name?: string | null;
+}): Promise<void> {
+  const trimmedName = input.name?.trim() ?? "";
+  const greeting = trimmedName.length > 0 ? `Hi ${trimmedName},` : "Hi,";
+  const expiryLabel =
+    input.expiresInMinutes === 1
+      ? "1 minute"
+      : `${input.expiresInMinutes} minutes`;
+  const subject = "Confirm permanent deletion of your Eikco account";
+
+  const text = [
+    greeting,
+    "",
+    "You requested to permanently delete your Eikco account. This action cannot be undone.",
+    "",
+    "Enter the verification code below in the Eikco app to confirm:",
+    "",
+    input.otp,
+    "",
+    `This code expires in ${expiryLabel}.`,
+    "",
+    "Once confirmed, the following will be permanently deleted and cannot be recovered:",
+    "- Your Eikco profile and all survey answers",
+    "- Your login credentials, connected sign-in methods, and all active sessions",
+    "- Any payment history and paid access (if you paid for the app, you will need to pay again on a new account)",
+    "",
+    "If you didn't request this, ignore this email and consider changing your password right away. Do not share this code with anyone.",
+  ].join("\n");
+
+  const html = renderEmailLayout({
+    heading: "Confirm permanent account deletion",
+    bodyHtml: `
+      <p style="margin:0 0 14px 0;">${escapeHtml(greeting)}</p>
+      <p style="margin:0 0 18px 0;">You requested to <strong>permanently delete</strong> your Eikco account. This action cannot be undone. Enter the code below in the Eikco app to confirm (valid for ${escapeHtml(expiryLabel)}):</p>
+      <div style="margin:0 0 18px 0;padding:16px 20px;background-color:#FFF5F5;border:1px solid #F3C4C4;border-radius:12px;text-align:center;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:28px;line-height:34px;font-weight:700;letter-spacing:8px;color:#8F1D1D;">
+        ${escapeHtml(input.otp)}
+      </div>
+      <div style="margin:0 0 16px 0;padding:14px 16px;background-color:#FFF5F5;border:1px solid #F3C4C4;border-radius:12px;font-size:14px;line-height:21px;color:#163A31;">
+        <div style="font-weight:700;color:#8F1D1D;margin:0 0 6px 0;">Once confirmed, you will permanently lose:</div>
+        <ul style="margin:0;padding-left:18px;">
+          <li style="margin:0 0 4px 0;">Your Eikco profile and all survey answers</li>
+          <li style="margin:0 0 4px 0;">Your login credentials, connected sign-in methods, and active sessions</li>
+          <li style="margin:0;">Any payment history and paid access — if you paid for the app, you will need to pay again on a new account</li>
+        </ul>
+      </div>
+      <p style="margin:0;">For your security, never share this code with anyone.</p>
+    `,
+    footerText:
+      "If you didn't request to delete your account, you can safely ignore this email and consider changing your password. Your account will stay active unless this code is entered.",
+  });
+
+  await sendEmail({
+    to: input.to,
+    subject,
+    text,
+    html,
+  });
+}
+
+/** Sends a confirmation email after a user's account has been permanently deleted. */
+export async function sendAccountDeletedEmail(input: {
+  to: string;
+  name?: string | null;
+}): Promise<void> {
+  const trimmedName = input.name?.trim() ?? "";
+  const greeting = trimmedName.length > 0 ? `Hi ${trimmedName},` : "Hi,";
+  const subject = "Your Eikco account has been deleted";
+
+  const text = [
+    greeting,
+    "",
+    "Your Eikco account and all associated app data have been permanently deleted.",
+    "You have been signed out on all devices.",
+    "",
+    "Thank you for trying Eikco. You're welcome to create a new account anytime.",
+  ].join("\n");
+
+  const html = renderEmailLayout({
+    heading: "Your account has been deleted",
+    bodyHtml: `
+      <p style="margin:0 0 14px 0;">${escapeHtml(greeting)}</p>
+      <p style="margin:0 0 14px 0;">Your Eikco account and all associated app data have been permanently deleted.</p>
+      <p style="margin:0;">You have been signed out on all devices. If you ever want to come back, you’re always welcome to create a new account.</p>
+    `,
+    footerText:
+      "This is a final confirmation that your Eikco account has been permanently removed.",
   });
 
   await sendEmail({
