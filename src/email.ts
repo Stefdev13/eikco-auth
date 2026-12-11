@@ -45,9 +45,14 @@ export function renderEmailLayout(input: {
   bodyHtml: string;
   footerText?: string;
 }): string {
-  const footer = input.footerText
-    ? escapeHtml(input.footerText)
-    : "You received this email because of your Eikco account.";
+  const footerHtml = input.footerText
+    ? `
+      <tr>
+        <td style="padding:16px 28px;background-color:#F9FFFB;border-top:1px solid #D4E0D8;font-size:12px;line-height:18px;color:#2C4840;">
+          ${escapeHtml(input.footerText)}
+        </td>
+      </tr>`
+    : "";
 
   return `<!doctype html>
 <html lang="en">
@@ -65,12 +70,7 @@ export function renderEmailLayout(input: {
             ${input.bodyHtml}
           </div>
         </td>
-      </tr>
-      <tr>
-        <td style="padding:16px 28px;background-color:#F9FFFB;border-top:1px solid #D4E0D8;font-size:12px;line-height:18px;color:#2C4840;">
-          ${footer}
-        </td>
-      </tr>
+      </tr>${footerHtml}
     </table>
   </body>
 </html>`;
@@ -134,8 +134,6 @@ export async function sendWelcomeEmail(input: {
     "",
     "Your Eikco account is all set up and ready to use.",
     "You can now complete your survey and start tracking your footprint in the app.",
-    "",
-    "If you didn't create this account, please reply or contact support.",
   ].join("\n");
 
   const html = renderEmailLayout({
@@ -144,8 +142,92 @@ export async function sendWelcomeEmail(input: {
       <p style="margin:0 0 14px 0;">Your Eikco account is all set up and ready to use.</p>
       <p style="margin:0;">You can now complete your survey and start tracking your footprint in the app.</p>
     `,
+  });
+
+  await sendEmail({
+    to: input.to,
+    subject,
+    text,
+    html,
+  });
+}
+
+/** Sends a 6-digit one-time verification code to reset a password. */
+export async function sendPasswordResetOtpEmail(input: {
+  to: string;
+  otp: string;
+  expiresInMinutes: number;
+  name?: string | null;
+}): Promise<void> {
+  const trimmedName = input.name?.trim() ?? "";
+  const greeting = trimmedName.length > 0 ? `Hi ${trimmedName},` : "Hi,";
+  const expiryLabel =
+    input.expiresInMinutes === 1
+      ? "1 minute"
+      : `${input.expiresInMinutes} minutes`;
+  const subject = "Your Eikco password reset code";
+
+  const text = [
+    greeting,
+    "",
+    "Use the verification code below to reset your Eikco password:",
+    "",
+    input.otp,
+    "",
+    `This code expires in ${expiryLabel}.`,
+    "",
+    "If you didn't request a password reset, you can safely ignore this email.",
+  ].join("\n");
+
+  const html = renderEmailLayout({
+    heading: "Reset your password",
+    bodyHtml: `
+      <p style="margin:0 0 14px 0;">${escapeHtml(greeting)}</p>
+      <p style="margin:0 0 18px 0;">Use the verification code below in the Eikco app to reset your password. It expires in ${escapeHtml(expiryLabel)}.</p>
+      <div style="margin:0 0 18px 0;padding:16px 20px;background-color:#F9FFFB;border:1px solid #D4E0D8;border-radius:12px;text-align:center;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:28px;line-height:34px;font-weight:700;letter-spacing:8px;color:#163A31;">
+        ${escapeHtml(input.otp)}
+      </div>
+      <p style="margin:0;">For your security, do not share this code with anyone.</p>
+    `,
     footerText:
-      "If you didn't create an Eikco account, you can safely ignore this email or contact support.",
+      "If you didn't request a password reset, you can safely ignore this email. Your password will remain unchanged.",
+  });
+
+  await sendEmail({
+    to: input.to,
+    subject,
+    text,
+    html,
+  });
+}
+
+/** Sends a confirmation email after a user's password has been reset. */
+export async function sendPasswordResetSuccessEmail(input: {
+  to: string;
+  name?: string | null;
+}): Promise<void> {
+  const trimmedName = input.name?.trim() ?? "";
+  const greeting = trimmedName.length > 0 ? `Hi ${trimmedName},` : "Hi,";
+  const subject = "Your Eikco password has been reset";
+
+  const text = [
+    greeting,
+    "",
+    "Your Eikco password has been successfully reset.",
+    "For your security, you have been signed out of all active sessions and will need to log in again with your new password.",
+    "",
+    "If you did not make this change, please reset your password immediately or contact support.",
+  ].join("\n");
+
+  const html = renderEmailLayout({
+    heading: "Your password has been reset",
+    bodyHtml: `
+      <p style="margin:0 0 14px 0;">${escapeHtml(greeting)}</p>
+      <p style="margin:0 0 14px 0;">Your Eikco password has been successfully reset.</p>
+      <p style="margin:0;">For your security, all active sessions have been signed out. You can log back in using your new password.</p>
+    `,
+    footerText:
+      "If you didn't make this change, please reset your password immediately or contact support.",
   });
 
   await sendEmail({

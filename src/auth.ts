@@ -1,11 +1,18 @@
 import { expo } from "@better-auth/expo";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { bearer, jwt } from "better-auth/plugins";
+import { bearer, customSession, emailOTP, jwt } from "better-auth/plugins";
 import { type SocialProviders } from "better-auth/social-providers";
 import { importPKCS8, SignJWT } from "jose";
 import { prisma } from "./db";
+import {
+  isEmailConfigured,
+  sendPasswordResetOtpEmail,
+  sendPasswordResetSuccessEmail,
+} from "./email";
 import { env } from "./env";
+
+const PASSWORD_RESET_OTP_EXPIRES_IN_SECONDS = 300;
 
 const appleClientIds = [
   ...new Set(
@@ -112,7 +119,27 @@ export const auth = betterAuth({
     requireEmailVerification: false,
     minPasswordLength: 8,
     maxPasswordLength: 128,
-    // Add sendResetPassword from ./email once a provider can deliver mail.
+    revokeSessionsOnPasswordReset: true,
+    onPasswordReset: async ({ user }) => {
+      if (!isEmailConfigured) {
+        console.warn(
+          "Skipping password reset confirmation email: email delivery is not configured.",
+        );
+        return;
+      }
+
+      try {
+        await sendPasswordResetSuccessEmail({
+          to: user.email,
+          name: user.name,
+        });
+      } catch (error) {
+        console.error(
+          "Failed to send password reset confirmation email",
+          error,
+        );
+      }
+    },
   },
   emailVerification: {
     sendOnSignUp: false,
@@ -141,6 +168,80 @@ export const auth = betterAuth({
   plugins: [
     expo(),
     bearer(),
+    emailOTP({
+      otpLength: 6,
+      expiresIn: PASSWORD_RESET_OTP_EXPIRES_IN_SECONDS,
+      allowedAttempts: 3,
+      storeOTP: "hashed",
+      sendVerificationOTP: async ({ email, otp, type }) => {
+        if (type !== "forget-password") {
+          return;
+        }
+
+        if (!isEmailConfigured) {
+          throw new Error(
+            "Email delivery is not configured. Set AWS_REGION and SES_FROM_EMAIL.",
+          );
+        }
+
+        const normalizedEmail = email.toLowerCase();
+        const user = await prisma.user.findFirst({
+          where: {
+            email: {
+              equals: normalizedEmail,
+              mode: "insensitive",
+            },
+          },
+          select: {
+            name: true,
+            accounts: {
+              where: {
+                providerId: "credential",
+                password: { not: null },
+              },
+              select: { id: true },
+              take: 1,
+            },
+          },
+        });
+
+        // OAuth-only accounts do not have a credential password. Clear the
+        // pending OTP without revealing account details to the caller.
+        if (!user || user.accounts.length === 0) {
+          await prisma.verification.deleteMany({
+            where: {
+              identifier: `forget-password-otp-${normalizedEmail}`,
+            },
+          });
+          return;
+        }
+
+        await sendPasswordResetOtpEmail({
+          to: email,
+          otp,
+          expiresInMinutes: Math.round(
+            PASSWORD_RESET_OTP_EXPIRES_IN_SECONDS / 60,
+          ),
+          name: user.name,
+        });
+      },
+    }),
+    customSession(async ({ user, session }) => {
+      const credential = await prisma.account.findFirst({
+        where: {
+          userId: user.id,
+          providerId: "credential",
+          password: { not: null },
+        },
+        select: { id: true },
+      });
+
+      return {
+        user,
+        session,
+        hasPassword: credential !== null,
+      };
+    }),
     jwt({
       jwks: {
         keyPairConfig: { alg: "ES256" },
